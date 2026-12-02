@@ -79,4 +79,8 @@ def make(path):
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(__file__),"..","examples","sample_pid.dxf")
-    make(os.path.abspath(out))
+    out = os.path.abspath(out)
+    parent = os.path.dirname(out)
+    if parent:
+        os.makedirs(parent, exist_ok=True)   # 首次运行 examples/ 可能不存在
+    make(out)

@@ -2,11 +2,11 @@
 name: industrial-drawing-reader
 slug: industrial-drawing-reader
 displayName: 工业图纸识图（P&ID MVP）
-version: 0.1.1
-summary: 本机 P&ID 识图候选；输出符号/连接，需人工复核。
+version: 0.1.3
+summary: 本机 P&ID 识图候选；输出符号/连接，需人工复核。欢迎分享实操效果。
 author: lis
 license: CC-BY-NC-SA-4.0
-description: 本机工业 P&ID 识图，消费 cad-contract/v1，不调用云端。
+description: "本机工业 P&ID 识图：消费 cad-contract/v1，输出符号/连接/位号等带置信度的 JSON，不调用云端。触发词：P&ID、管道仪表图、工艺流程图、工业图纸识图、阀门/仪表符号识别、管线拓扑、位号提取。"
 ---
 
 # industrial-drawing-reader（P&ID 规则 MVP）
@@ -15,24 +15,31 @@ description: 本机工业 P&ID 识图，消费 cad-contract/v1，不调用云端
 
 ## 前置依赖
 
-- `lis-skill-bus`（正式路由：拉取 `cad-contract/v1`）
-- `cad-file-reader`（DWG/DXF/PDF 唯一识图底座）
-- `image-ocr`（PDF/扫描图本机 OCR）
-- 本机 Python 运行时（numpy/pillow 已具备，不装 torch/opencv/networkx）
+三个技能默认按**同级目录**解析；装到别处用环境变量指定，不要改脚本。
+
+- `cad-file-reader` >= 0.54.4（DWG/DXF 唯一识图底座，**必需**）：`CAD_SKILL_DIR` 可覆盖
+- `lis-skill-bus` >= 0.1.14（正式路由，拉到 `cad-contract/v1` 才需要）
+- `image-ocr`（PDF/扫描图本机 OCR，可选）：`OCR_BIN` 可覆盖
+- 本机 Python 运行时（ezdxf 复用 `cad-file-reader/vendor`；不装 torch/opencv/networkx）
+
+依赖缺失时入口直接报错并退出码 5，不会抛裸 `FileNotFoundError`。详见 README「安装布局」。
 
 ## 正式用法（bus 路由）
 
 ```bash
+# 技能根目录：默认同级安装；装到别处只改这一行
+SKILLS="${CAD_SKILLS_DIR:-$HOME/.codex/skills}"
+
 # cad-file-reader 解一次并发布契约（项目/楼栋/楼层按实际填写）
-bash $HOME/.codex/skills/cad-file-reader/scripts/cad_scan.sh 图纸.dxf \
+bash "$SKILLS/cad-file-reader/scripts/cad_scan.sh" 图纸.dxf \
   --with-geom --with-geom-layer --with-insert --format json \
   -o out/scan --detail-json out/detail.json
-python3 $HOME/.codex/skills/cad-file-reader/scripts/cad_statesync.py push \
+python3 "$SKILLS/cad-file-reader/scripts/cad_statesync.py" push \
   --detail-json out/detail.json --project 项目 --building 楼栋 --floor 楼层 \
   --source-file 图纸.dxf --specialty industrial
 
 # lis-skill-bus 拉取并交给工业识图；未命中契约退出码 3，不重复解图
-bash $HOME/.codex/skills/lis-skill-bus/integration/industrial_bus_run.sh \
+bash "$SKILLS/lis-skill-bus/integration/industrial_bus_run.sh" \
   --project 项目 --building 楼栋 --floor 楼层 --drawing 图纸.dxf -o out/pid
 ```
 
@@ -50,15 +57,52 @@ scripts/run_pid.sh 图纸.pdf -o 输出目录
 # 只消费 cad_scan detail JSON，不重新读图（调试契约时使用）
 scripts/run_pid.sh 图纸.dxf --from-cad-detail out/detail.json -o 输出目录
 
+# 图纸类型：只实现 P&ID；传 machining 会显式拒绝并退出 6（不产空结果）
+scripts/run_pid.sh 图纸.dxf --drawing-type "P&ID" -o 输出目录
+
 # 30 秒样例
 scripts/demo.sh
 
 # Schema 校验
 scripts/pid_validate.sh schemas/pid-v0.schema.json 输出/industrial-drawing-reader-v0.json
 
-# 自测
+# 自测（tests/ 只在源码仓库；SkillHub 轻量包用 demo.sh 冒烟）
 python3 tests/test_pid.py
 ```
+
+## 退出码
+
+| 码 | 含义 |
+|---|---|
+| 0 | 成功 |
+| 2 | 参数错误（`--bus-entry` 与 `--from-cad-detail` 互斥） |
+| 3 | bus 未命中 `cad-contract/v1`，不降级自行解图 |
+| 4 | 契约来源文件与输入路径不一致 |
+| 5 | 依赖缺失（cad-file-reader / cad_scan.sh / OCR 未找到） |
+| 6 | 不支持的图纸类型（`--drawing-type machining` 仅占位，显式拒绝、不产出空结果） |
+
+## Windows 用法
+
+完整包带 `.cmd` 包装，与 `.sh` 一一对应，最后都调到同一个 Python：
+
+```bat
+rem 直连单图
+scripts\run_pid.cmd 图纸.dxf -o 输出目录
+scripts\run_pid.cmd 图纸.dwg -o 输出目录
+
+rem 30 秒样例（缺样例则先自动生成）
+scripts\demo.cmd
+
+rem Schema 校验
+scripts\pid_validate.cmd schemas\pid-v0.schema.json 输出目录\industrial-drawing-reader-v0.json
+```
+
+- `.cmd` 依次探测 `py -3` → `python` → `python3`，都不在 PATH 时报错退出 3，并给安装指引。
+- **SkillHub 轻量包不含 `.cmd`**：平台按扩展名拒收批处理文件。Windows 上用
+  `py -3 scripts\pid_pipeline.py 图纸.dxf -o 输出目录`；或用 GitHub/本地完整包。
+- `cad-file-reader` 的 `vendor/` 是**按平台编译**的（Windows 是 `.pyd`，macOS 是 `.so`）。
+  跨平台拷包会报 `DLL load failed`，Windows 上跑一次 `cad-file-reader\scripts\install_vendor.cmd`
+  让它在 Windows 上重装一次，本技能会复用同一份 `vendor`（`CAD_SKILL_DIR` 指向的那个）。
 
 ## 输入
 
@@ -125,5 +169,7 @@ python3 tests/test_pid.py
 - 不调用云端模型，不上传图纸
 - 不承诺 100% 精度，低置信一律复核
 - 真实项目图纸不进仓库/测试集
-- `machining` 子类型未实现，仅占位
+- `machining` 只是 `schemas/pid-v0.schema.json` 里的契约枚举占位，本技能无机加工图规则：
+  传 `--drawing-type machining` 会**显式拒绝并退出 6**，不产出空 JSON（空 `symbols` 会被下游误读成「确认无符号」）。
+  枚举保留是为了不破坏已有下游的类型校验。
 - 扫描 PDF/图片当前只可靠提取 OCR 文本；没有矢量几何时，符号/拓扑结果会标记为 `extraction_mode=ocr_text_only` 并输出 `incomplete_geometry` 复核项，不能当成“确认无符号”

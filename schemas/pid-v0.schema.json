@@ -16,6 +16,7 @@
   "properties": {
     "drawing_type": {
       "type": "string",
+      "description": "图纸类型。P&ID 为已实现类型；machining 仅为契约枚举占位（下游枚举校验保留），pid_pipeline 会在入口显式拒绝并以退出码 6 结束，不产出空结果。",
       "enum": [
         "P&ID",
         "machining"

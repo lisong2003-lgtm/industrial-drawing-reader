@@ -14,6 +14,23 @@ def _py():
     rt = os.path.expanduser("~/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3")
     return rt if os.path.isfile(rt) else "python3"
 
+
+# 契约枚举里允许的 drawing_type 与实际实现的差别：
+# schemas/pid-v0.schema.json 保留 "machining" 以兼容下游枚举校验，
+# 但本技能没有机加工图规则，入口显式拒绝（退出码 6），不产出空结果。
+IMPLEMENTED_DRAWING_TYPE = "P&ID"
+UNSUPPORTED_DRAWING_TYPES = ("machining",)
+
+
+def _normalize_drawing_type(value):
+    return "".join(ch for ch in (value or "").lower() if ch.isalnum())
+
+
+def _dep_error(message):
+    """依赖缺失时给可读提示并退出，退出码 5（3=bus 未命中，4=契约来源不一致，6=不支持的类型）。"""
+    sys.stderr.write("[industrial-drawing-reader] 依赖缺失: %s\n" % message)
+    raise SystemExit(5)
+
 def _run(cmd, cwd=None, env=None, timeout=120):
     e = dict(os.environ)
     e.setdefault("PYTHONPYCACHEPREFIX", "/tmp/cad-pycache")
@@ -218,6 +235,16 @@ def run_pipeline(input_path, out_dir, rules_path=None, schema_path=None, toleran
         base_layers = []
         block_refs = {}
     elif fmt_kind == "CAD":
+        # 前置依赖检查：cad-file-reader 是唯一识图底座，缺失时给可读提示而不是 FileNotFoundError
+        cad_scan = os.path.join(CAD_SKILL, "scripts", "cad_scan.sh")
+        if not os.path.isfile(cad_scan):
+            _dep_error("未找到 cad-file-reader 的 cad_scan.sh（%s）。请把 cad-file-reader 与本技能\n"
+                       "    装在同级目录，或设置环境变量 CAD_SKILL_DIR 指向 cad-file-reader 目录。" % cad_scan)
+        if src_fmt in ("DWG", "DWT"):
+            convert_dwg = os.path.join(CAD_SKILL, "scripts", "convert_dwg.sh")
+            if not os.path.isfile(convert_dwg):
+                _dep_error("DWG/DWT 需要 cad-file-reader 的 convert_dwg.sh（%s）。\n"
+                           "    请检查 cad-file-reader 安装是否完整。" % convert_dwg)
         # Step 1: cad_scan.sh for text/layers/block_refs (low-memory)
         scan_out = os.path.join(out_dir, "base")
         os.makedirs(scan_out, exist_ok=True)
@@ -282,6 +309,11 @@ def run_pipeline(input_path, out_dir, rules_path=None, schema_path=None, toleran
 
     elif fmt_kind in ("PDF","IMAGE"):
         # Step 1: OCR via image-ocr
+        if not os.path.isfile(OCR_BIN):
+            _dep_error("PDF/扫描图需要本机 OCR（image-ocr），未找到可执行文件 %s。\n"
+                       "    请先安装 image-ocr，或设置 OCR_BIN 指向 ocr_image 可执行文件；\n"
+                       "    已有 cad-file-reader 契约时可直接用 --from-cad-detail 消费，不必走 OCR。"
+                       % OCR_BIN)
         ocr_json = os.path.join(out_dir, "ocr.json")
         if os.path.isfile(OCR_BIN):
             ocr_cmd = [OCR_BIN, input_path, "--json", "--quiet", "--out", ocr_json]
@@ -369,7 +401,7 @@ def run_pipeline(input_path, out_dir, rules_path=None, schema_path=None, toleran
 
     # Step 8: assemble output
     result = {
-        "drawing_type": "P&ID",
+        "drawing_type": IMPLEMENTED_DRAWING_TYPE,
         "source": {
             "format": src_fmt,
             "path": input_path,
@@ -432,7 +464,19 @@ def main():
     ap.add_argument("--export-graphml", action="store_true", help="额外导出 GraphML")
     ap.add_argument("--export-sqlite", action="store_true", help="额外导出 SQLite")
     ap.add_argument("--export-dir", default=None, help="导出目录（缺省用 out-dir）")
+    ap.add_argument("--drawing-type", default=IMPLEMENTED_DRAWING_TYPE,
+                    help="图纸类型，当前仅实现 P&ID；machining 是契约枚举占位，会显式拒绝（退出码 6）")
     a = ap.parse_args()
+    dt_norm = _normalize_drawing_type(a.drawing_type)
+    if dt_norm in UNSUPPORTED_DRAWING_TYPES:
+        sys.stderr.write(
+            "[industrial-drawing-reader] 不支持 drawing_type=%s：该值仅是 schemas/pid-v0.schema.json "
+            "的契约枚举占位，本技能没有机加工图识别规则。\n"
+            "[industrial-drawing-reader] 已显式拒绝，不产出空结果（空 symbols 会被误读成「确认无符号」）。退出码 6。\n"
+            "[industrial-drawing-reader] 可用类型：%s。\n" % (a.drawing_type, IMPLEMENTED_DRAWING_TYPE))
+        raise SystemExit(6)
+    if dt_norm != _normalize_drawing_type(IMPLEMENTED_DRAWING_TYPE):
+        ap.error("不支持的 --drawing-type: %s（当前仅实现 %s）" % (a.drawing_type, IMPLEMENTED_DRAWING_TYPE))
     if bool(a.bus_entry) + bool(a.cad_detail) > 1:
         ap.error("--bus-entry 与 --from-cad-detail 只能选一个")
     if (a.bus_entry or a.cad_detail) and not a.input:
