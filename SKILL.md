@@ -1,15 +1,15 @@
 ---
 name: industrial-drawing-reader
 slug: industrial-drawing-reader
-displayName: 工业图纸识图（P&ID MVP）
-version: 0.1.4
-summary: 本机 P&ID 识图候选；输出符号/连接，需人工复核。欢迎分享实操效果。
+displayName: 工业图纸识图 · 管道仪表图 · 工艺流程图
+version: 0.1.5
+summary: 本机工业图纸识图：管道仪表图（P&ID）符号、工艺流程图管线拓扑、位号与介质提取，输出带置信度 JSON，不联网、不上传图纸。需人工复核，欢迎分享实操效果。
 author: lis
 license: CC-BY-NC-SA-4.0
-description: "本机工业 P&ID 识图：消费 cad-contract/v1，输出符号/连接/位号等带置信度的 JSON，不调用云端。触发词：P&ID、管道仪表图、工艺流程图、工业图纸识图、阀门/仪表符号识别、管线拓扑、位号提取。"
+description: "本机工业图纸识图：管道仪表图（P&ID）符号、工艺流程图管线拓扑、位号与介质提取，输出带置信度 JSON，不联网、不上传图纸。需人工复核，欢迎分享实操效果。触发词：P&ID、管道仪表图、工艺流程图、工业图纸识图、阀门、仪表、位号提取、管线拓扑。"
 ---
 
-# industrial-drawing-reader（P&ID 规则 MVP）
+# industrial-drawing-reader（工业 P&ID 规则识图）
 
 本技能只做**工业图纸识读与证据提取**，输出结构化 JSON，每条带 `confidence` 和 `review_required`。不做算量、不做造价、不做设计校验、不调用云端 OCR/LLM/视觉 API。
 

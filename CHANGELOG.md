@@ -1,6 +1,21 @@
 # industrial-drawing-reader CHANGELOG
 
 > 发布说明：结果为候选，需人工复核；不是生产可用承诺。欢迎分享实操效果。
+## 0.1.5（2026-12-02）— 可发现性元数据（识别逻辑不变）
+
+本版只改展示元数据，`scripts/`、`rules/`、`schemas/` 一行未动，识别结果与 0.1.4 完全一致。
+
+- **displayName**：`工业图纸识图（P&ID MVP）` → `工业图纸识图 · 管道仪表图 · 工艺流程图`。
+  依据：平台搜索实测中，「工业图纸」是唯一能命中的查询词，而带 `&` 的 `P&ID` 会被切词，
+  故名称改为三个不含特殊符号的中文长词，去掉对用户无信息的 `MVP`。
+- **summary / description 同源**：此前平台 `summary` 与 `summary_zh` 两个字段口径分裂，
+  本版统一为一条并前置中文关键词。
+- **tags**：补 `pid`（小写，无 `&` 分词障碍）、`工艺管道`、`识图`。
+- **manifest**：`entry_points` 中 3 个 `*_windows` 拆入 `entry_points_windows` 段，
+  标明仅完整包含 `.cmd`、SkillHub 轻量包改用 `py -3 scripts\pid_pipeline.py`，
+  消除「入口声明指向包内不存在文件」的问题；`manifest.displayName` 与 `description` 同步对齐。
+- 正文标题去掉 `MVP`。
+
 ## 0.1.4（2026-12-02）— 分发修复与 Windows 支持（三平台对齐）
 
 平台上已存在的 0.1.3 只改了简介与版本号（SkillHub 版本不可覆盖，GitHub 同名 release 已占用），
