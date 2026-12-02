@@ -1,6 +1,20 @@
 # industrial-drawing-reader CHANGELOG
 
 > 发布说明：结果为候选，需人工复核；不是生产可用承诺。欢迎分享实操效果。
+## 0.1.4（2026-12-02）— 分发修复与 Windows 支持（三平台对齐）
+
+平台上已存在的 0.1.3 只改了简介与版本号（SkillHub 版本不可覆盖，GitHub 同名 release 已占用），
+本版把 0.1.3 条目中列的实际修复全部发出，代码与文档口径一致：
+
+- 依赖缺失改为可读报错（退出码 5），不再抛裸 `FileNotFoundError`；PDF/扫描图缺 OCR 时不再静默输出空结果。
+- 三个 shell 入口解释器回退修正（`[[ -x "$RTPY" ]]`），支持 `CODEX_RUNTIME_PY` 覆盖。
+- `make_sample_pid.py` 输出前自动建目录；README 增加「安装布局」与环境变量表、退出码表；
+  `review_count` 由 3 更正为实测 4；依赖版本统一以 `manifest.json` 为准。
+- **Windows 支持**：新增 `scripts/run_pid.cmd`、`pid_validate.cmd`、`demo.cmd`，`platforms` 补 `windows`；
+  轻量包不含 `.cmd`（平台按扩展名拒收），Windows 走 `py -3 scripts\pid_pipeline.py`。
+- **`--drawing-type` 与 `machining` 显式拒绝**：schema 保留枚举，传 `machining` 时退出码 6、不产空结果。
+- 新增 `LICENSE`（CC BY-NC-SA 4.0 声明 + 官方链接）；删除重复图标与空 `docs/`。
+
 ## 0.1.3（2026-12-02）— 分发可用性修复
 
 - 依赖缺失改为可读报错：CAD 分支先校验 `cad-file-reader/scripts/cad_scan.sh`（DWG 另校验

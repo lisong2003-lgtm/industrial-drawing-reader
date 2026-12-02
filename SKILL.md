@@ -2,7 +2,7 @@
 name: industrial-drawing-reader
 slug: industrial-drawing-reader
 displayName: 工业图纸识图（P&ID MVP）
-version: 0.1.3
+version: 0.1.4
 summary: 本机 P&ID 识图候选；输出符号/连接，需人工复核。欢迎分享实操效果。
 author: lis
 license: CC-BY-NC-SA-4.0
